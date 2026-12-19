@@ -22,6 +22,7 @@ import {
   Eye,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { formatTimeTaken } from "@/lib/time";
 import {
   exportSessionResultsPdf,
   type TeamResultRow,
@@ -1001,6 +1002,7 @@ export function AdminDashboard() {
                         <th className="px-5 py-3.5">Correct</th>
                         <th className="px-5 py-3.5">Skipped</th>
                         <th className="px-5 py-3.5">Total Score</th>
+                        <th className="px-5 py-3.5">Time Taken</th>
                         <th className="px-5 py-3.5">Status</th>
                         <th className="px-5 py-3.5 text-right">Action</th>
                       </tr>
@@ -1031,6 +1033,12 @@ export function AdminDashboard() {
                             </td>
                             <td className="px-5 py-4 font-extrabold text-indigo-700 text-base">
                               {row.attempt?.total_score ?? 0}
+                            </td>
+                            <td className="px-5 py-4 font-semibold text-slate-600 whitespace-nowrap">
+                              {formatTimeTaken(
+                                row.attempt?.started_at,
+                                row.attempt?.completed_at
+                              )}
                             </td>
                             <td className="px-5 py-4">
                               {row.attempt?.status === "completed" ? (

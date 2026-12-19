@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Crosshair,
   Eraser,
   MapPin,
@@ -23,6 +24,11 @@ import {
   evaluateClick,
   evaluateDraw,
 } from "@/lib/geometry";
+import {
+  QUIZ_DURATION_SECONDS,
+  TIMER_WARNING_SECONDS,
+  formatTimer,
+} from "@/lib/time";
 import type {
   Question,
   QuizResponse,
@@ -65,6 +71,10 @@ export function LiveEventQuiz() {
   const [submissionSuccess, setSubmissionSuccess] = useState<{
     teamName: string;
   } | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(
+    QUIZ_DURATION_SECONDS
+  );
+  const hasAutoSubmittedRef = useRef(false);
 
   const loadLobbyData = useCallback(async () => {
     setLoading(true);
@@ -337,7 +347,7 @@ export function LiveEventQuiz() {
     }
   };
 
-  const finalizeQuizSubmission = async () => {
+  const finalizeQuizSubmission = useCallback(async () => {
     if (!currentAttempt || !selectedTeam || isSubmitting) return;
     setIsSubmitting(true);
     setShowSubmitWarning(false);
@@ -387,6 +397,7 @@ export function LiveEventQuiz() {
         setQuestions([]);
         setAnswers({});
         setDraftInput(null);
+        hasAutoSubmittedRef.current = false;
         await loadLobbyData();
       }, 2400);
     } catch (err: unknown) {
@@ -400,7 +411,50 @@ export function LiveEventQuiz() {
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [
+    answers,
+    currentAttempt,
+    isSubmitting,
+    loadLobbyData,
+    questions,
+    selectedTeam,
+    supabase,
+  ]);
+
+  // 30-Minute Countdown Timer anchored to currentAttempt.started_at
+  useEffect(() => {
+    if (!selectedTeam || !currentAttempt || submissionSuccess) return;
+    hasAutoSubmittedRef.current = false;
+
+    const computeRemaining = () => {
+      const startMs = new Date(currentAttempt.started_at).getTime();
+      const elapsedSec = Number.isNaN(startMs)
+        ? 0
+        : Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+      return Math.max(0, QUIZ_DURATION_SECONDS - elapsedSec);
+    };
+
+    const initial = computeRemaining();
+    setRemainingSeconds(initial);
+
+    if (initial <= 0 && !hasAutoSubmittedRef.current) {
+      hasAutoSubmittedRef.current = true;
+      finalizeQuizSubmission();
+      return;
+    }
+
+    const interval = setInterval(() => {
+      const next = computeRemaining();
+      setRemainingSeconds(next);
+      if (next <= 0 && !hasAutoSubmittedRef.current) {
+        hasAutoSubmittedRef.current = true;
+        clearInterval(interval);
+        finalizeQuizSubmission();
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [currentAttempt, finalizeQuizSubmission, selectedTeam, submissionSuccess]);
 
   // ---------------------------------------------------------------------------
   // 1. SUBMISSION SUCCESS SCREEN
@@ -645,8 +699,21 @@ export function LiveEventQuiz() {
           })}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs sm:text-sm font-bold text-slate-600">
+        <div className="flex items-center gap-2.5">
+          <div
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border font-extrabold text-sm sm:text-base tabular-nums ${
+              remainingSeconds <= TIMER_WARNING_SECONDS
+                ? `bg-rose-50 border-rose-300 text-rose-700 ${
+                    remainingSeconds <= 60 ? "animate-pulse" : ""
+                  }`
+                : "bg-slate-100 border-slate-200 text-slate-800"
+            }`}
+            title="Remaining Time (30:00 total)"
+          >
+            <Clock className="w-4 h-4" />
+            {formatTimer(remainingSeconds)}
+          </div>
+          <span className="hidden md:inline text-xs sm:text-sm font-bold text-slate-600">
             Answered: {answeredTotal}/{questions.length}
           </span>
           <button

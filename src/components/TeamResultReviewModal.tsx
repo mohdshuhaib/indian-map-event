@@ -10,6 +10,7 @@ import {
   Eye,
 } from "lucide-react";
 import { MAP_HEIGHT, MAP_WIDTH } from "@/lib/geometry";
+import { formatTimeTaken } from "@/lib/time";
 import type {
   Point,
   Question,
@@ -122,6 +123,10 @@ export function TeamResultReviewModal({
             <h3 className="text-xl font-extrabold text-slate-900">
               {team.name} (Set {team.assigned_set}) — Total Score:{" "}
               <span className="text-emerald-600">{totalScore}</span>
+              <span className="ml-3 text-sm font-bold text-slate-500">
+                • Time Taken:{" "}
+                {formatTimeTaken(attempt.started_at, attempt.completed_at)}
+              </span>
             </h3>
           </div>
           <button

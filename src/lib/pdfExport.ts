@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { formatTimeTaken } from "@/lib/time";
 import type { Question, QuizResponse, Session, Team, TeamAttempt } from "@/types/quiz";
 
 export interface TeamResultRow {
@@ -102,7 +103,7 @@ export function exportSessionResultsPdf(
   autoTable(doc, {
     startY: currentY + 3,
     margin: { left: margin, right: margin },
-    head: [["Rank", "Team Name", "Set", "Attempted", "Correct", "Skipped", "Score", "Status"]],
+    head: [["Rank", "Team Name", "Set", "Attempted", "Correct", "Skipped", "Score", "Time Taken", "Status"]],
     body: sorted.map((row, idx) => [
       `#${idx + 1}`,
       row.team.name,
@@ -111,6 +112,7 @@ export function exportSessionResultsPdf(
       `${row.correctCount}`,
       `${row.skippedCount}`,
       `${row.attempt?.total_score ?? 0}`,
+      formatTimeTaken(row.attempt?.started_at, row.attempt?.completed_at),
       row.attempt?.status === "completed"
         ? "Completed"
         : row.attempt?.status === "in_progress"
