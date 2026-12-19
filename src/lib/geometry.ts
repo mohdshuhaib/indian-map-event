@@ -105,7 +105,7 @@ function sampleTargetGeometry(geometry: TargetGeometry): {
   }
 
   if (geometry.type === "polyline") {
-    const samples = samplePolyline(geometry.points, 6);
+    const samples = samplePolyline(geometry.points, 10);
     const bbox = getBoundingBox(geometry.points);
     return { samples, bboxArea: Math.max(bbox.area, 2500) };
   }
@@ -199,9 +199,19 @@ export function evaluateDraw(
     }
   }
 
+  // Also check if any point of the participant's drawn shape lies inside a target polygon
+  if (matched === 0 && geometry.type === "polygon") {
+    for (const pt of drawnPoints) {
+      if (pointInPolygon(pt, geometry.points)) {
+        matched = 1;
+        break;
+      }
+    }
+  }
+
   const overlapRatio = matched / samples.length;
   return {
-    isCorrect: overlapRatio >= 0.55,
+    isCorrect: matched >= 1,
     overlapRatio,
   };
 }
